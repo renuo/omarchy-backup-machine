@@ -145,16 +145,26 @@ function heroMeta(state, now, strings) {
   return last
 }
 
-// Local calendar days, as the hourly check counts them.
+function sameDay(a, b) {
+  return new Date(a * 1000).toDateString() === new Date(b * 1000).toDateString()
+}
+
+// Local calendar days, as the daily check counts them.
 function backedUpToday(state, now) {
-  return state.lastSuccess > 0 && new Date(state.lastSuccess * 1000).toDateString() === new Date(now * 1000).toDateString()
+  return state.lastSuccess > 0 && sameDay(state.lastSuccess, now)
+}
+
+function clock(seconds) {
+  var date = new Date(seconds * 1000)
+  return date.getHours() + ":" + String(date.getMinutes()).padStart(2, "0")
 }
 
 // Whether today's backup is done, about to start, or waits for the office.
 function reach(state, now, strings) {
   if (backedUpToday(state, now)) return strings.t("nas.doneToday")
   if (!state.reachable) return strings.t("nas.away")
-  return strings.t(state.timerEnabled ? "nas.due" : "nas.reachable")
+  if (!state.timerEnabled || state.nextRun === 0) return strings.t("nas.reachable")
+  return format(strings.t(sameDay(state.nextRun, now) ? "nas.dueToday" : "nas.dueTomorrow"), [clock(state.nextRun)])
 }
 
 // The hero line, plus why the icon looks the way it does and where today's

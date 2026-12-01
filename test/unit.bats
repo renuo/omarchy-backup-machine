@@ -63,19 +63,38 @@ due() {
   sh -c "$script"
 }
 
-@test "the hourly check starts a backup when none ever worked" {
+@test "the daily check starts a backup when none ever worked" {
   run due
   [ "$status" -eq 0 ]
 }
 
-@test "the hourly check starts a backup when the last one worked yesterday" {
+@test "the daily check starts a backup when the last one worked yesterday" {
   echo "success $(date -d 'yesterday 12:00' +%s)" >"$STATE_DIRECTORY/last-success"
   run due
   [ "$status" -eq 0 ]
 }
 
-@test "the hourly check skips once a backup worked today" {
+@test "the daily check skips once a backup worked today" {
   echo "success $(date +%s)" >"$STATE_DIRECTORY/last-success"
   run due
   [ "$status" -eq 1 ]
+}
+
+# The timer's setting, read the way systemd reads it.
+timer() {
+  sed -n "s/^$1=//p" "$BATS_TEST_DIRNAME/../systemd/backup-machine-daily.timer"
+}
+
+@test "the daily check runs at lunch, 12:45, every day" {
+  run systemd-analyze calendar --iterations=3 "$(timer OnCalendar)"
+  [ "$status" -eq 0 ]
+  [ "$(grep -c -E '(Next elapse|Iteration #[0-9]+): .* 12:45:00 ' <<<"$output")" -eq 3 ]
+}
+
+@test "the daily check is at 12:45 sharp, not spread out" {
+  [ -z "$(timer RandomizedDelaySec)" ]
+}
+
+@test "a laptop that was off at 12:45 makes up the check when it starts" {
+  [ "$(timer Persistent)" = true ]
 }

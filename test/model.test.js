@@ -27,6 +27,8 @@ const strings = {
 const NOW = 1762600000
 const HOUR = 3600
 const DAY = 24 * HOUR
+// NOW is 12:06:40 in Zurich; the daily check comes at 12:45.
+const LUNCH = NOW + 38 * 60 + 20
 
 // A laptop at the office, set up, with a backup an hour ago.
 function healthy(fields) {
@@ -42,6 +44,7 @@ function healthy(fields) {
     reachable: true,
     initialized: true,
     timerEnabled: true,
+    nextRun: LUNCH,
     result: "success",
     lastRun: NOW - HOUR,
     lastSuccess: NOW - HOUR,
@@ -236,8 +239,17 @@ describe("reach", () => {
     assert.equal(Model.reach(healthy({ reachable: false }), NOW, strings), "Done for today")
   })
 
-  it("expects today's backup within the hour while the NAS is in reach", () => {
-    assert.equal(Model.reach(healthy(yesterday), NOW, strings), "The NAS is in reach; today's backup starts within the hour")
+  it("expects today's backup at the time of the daily check while the NAS is in reach", () => {
+    assert.equal(Model.reach(healthy(yesterday), NOW, strings), "The NAS is in reach; today's backup starts at 12:45")
+  })
+
+  it("expects the next backup tomorrow once today's check has passed without one", () => {
+    assert.equal(Model.reach(healthy({ ...yesterday, nextRun: LUNCH + DAY }), NOW + 2 * HOUR, strings),
+      "The NAS is in reach; the next backup starts tomorrow at 12:45")
+  })
+
+  it("promises no time it does not know", () => {
+    assert.equal(Model.reach(healthy({ ...yesterday, nextRun: 0 }), NOW, strings), "The NAS is in reach")
   })
 
   it("promises nothing while automatic backups are off", () => {
@@ -261,7 +273,7 @@ describe("tooltip", () => {
     assert.equal(Model.tooltip(healthy({ timerEnabled: false }), NOW, strings),
       "Last backup 1 hour ago\nAutomatic backups are off\nDone for today")
     assert.equal(Model.tooltip(healthy({ lastSuccess: NOW - 11 * DAY }), NOW, strings),
-      "Last backup 11 days ago\nNo backup for over 10 days\nThe NAS is in reach; today's backup starts within the hour")
+      "Last backup 11 days ago\nNo backup for over 10 days\nThe NAS is in reach; today's backup starts at 12:45")
   })
 
   it("leaves where today's backup stands out while running or not set up", () => {

@@ -1,10 +1,11 @@
 [Unit]
-Description=Check every hour whether the machine backup is due
+Description=Check at lunch whether the machine backup is due
 
 [Timer]
-OnCalendar=hourly
-# Spreads the checks, so the laptops at the office do not all start at once.
-RandomizedDelaySec=20min
+OnCalendar=*-*-* 12:45
+# A laptop that was off at 12:45 checks once it starts; one that slept checks
+# when it wakes up anyway.
+Persistent=true
 
 [Install]
 WantedBy=timers.target

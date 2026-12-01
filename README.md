@@ -8,7 +8,7 @@ Each level has its own place and its own pace. Renuo keeps the machine and the w
 
 | Level | Plugin | Keeps | Where | When | Brings back |
 |---|---|---|---|---|---|
-| **Machine** | [renuo.backup-machine](https://github.com/renuo/omarchy-backup-machine) (this one) | The whole system: `/` and `/home` | Office NAS | Once a day at the office | This laptop as it was, after a broken disk or a bad update |
+| **Machine** | [renuo.backup-machine](https://github.com/renuo/omarchy-backup-machine) (this one) | The whole system: `/` and `/home` | Office NAS | Every day at 12:45, at the office | This laptop as it was, after a broken disk or a bad update |
 | **Config** | none: the dotfiles are yours | The dotfiles chezmoi manages: Omarchy tweaks, shell, editor, packages | Your dotfiles repository | When you commit and push | Your setup, on a new laptop |
 | **Work** | [renuo.backup-work](https://github.com/renuo/omarchy-backup-work) | `~/Work`, `~/Documents`, `~/Pictures` | Your Renuo Google Drive | Every hour | Your files, on any laptop |
 
@@ -34,8 +34,8 @@ Hover for the last backup and whether today's is done, due or waiting for the of
 | Encryption password | restic encrypts everything with a password of yours; the NAS login is shared by everyone |
 | Disk usage limit, about 2 TB | `BACKUP_MACHINE_QUOTA_GB=2000`; the panel turns urgent above it. Old backups go by the retention, not by the quota |
 | Hourly, daily for a month, weekly | Daily: `--keep-daily 7 --keep-weekly 4 --keep-monthly 6`. The hours are the work level's job |
-| Backs up when the disk is there | A check every hour at a random minute; the first one each day that finds the NAS on port 445 starts the backup |
-| Time Machine app | *Browse and restore* opens the snapshots in Nautilus |
+| Backs up when the disk is there | A check every day at 12:45, over lunch; it starts the backup if the NAS answers on port 445. A laptop that was asleep or off at 12:45 checks when it wakes up or starts; one away from the office waits for the next day |
+| Time Machine app | *Browse and restore* opens the snapshots in your file manager |
 
 ## Install
 
@@ -60,7 +60,7 @@ The first backup takes hours. Keep the laptop plugged in, on cable if you can.
 
 *Back up now* runs a backup at once, if the NAS is in reach, even when today's is done. *Log* follows the service's journal and *Snapshots* lists the backups.
 
-*Browse and restore* mounts the backups and opens them in Nautilus. In a snapshot, `/` is under `.backup-machine/root` and `/home` under `.backup-machine/home`. Copy out what you need, then press Ctrl+C in the terminal.
+*Browse and restore* mounts the backups and opens them in your file manager. In a snapshot, `/` is under `.backup-machine/root` and `/home` under `.backup-machine/home`. Copy out what you need, then press Ctrl+C in the terminal.
 
 *restic shell* opens a root shell with the service's settings. To restore a folder in place without touching files that exist:
 

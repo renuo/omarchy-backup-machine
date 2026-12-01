@@ -8,6 +8,7 @@ setup() {
   export FAKE_SYSTEMD="$BATS_TEST_TMPDIR/systemd"
   export FAKE_GUM_ANSWERS="$BATS_TEST_TMPDIR/answers"
   export FAKE_CLIPBOARD="$BATS_TEST_TMPDIR/clipboard"
+  export BACKUP_MACHINE_BROWSE="$BATS_TEST_TMPDIR/browse"
   CONFIG="$BACKUP_MACHINE_ETC/backup.env"
   mkdir -p "$FAKE_SYSTEMD"
   : >"$FAKE_ARGS"
@@ -106,6 +107,13 @@ state_field() {
   cmp "$BACKUP_MACHINE_ETC/excludes.txt" "$BATS_TEST_DIRNAME/../templates/excludes.txt"
 }
 
+@test "connect says why it asks for sudo before saving the login" {
+  answers smb://nas.example/laptop_backups backup-user s3cret me-delly
+  run bash "$SCRIPT" connect
+  [ "$status" -eq 0 ]
+  [[ $output == *"Saving the login in $BACKUP_MACHINE_ETC, readable by root only. sudo asks for your password."* ]]
+}
+
 @test "connect asks for the password hidden" {
   answers smb://nas.example/laptop_backups backup-user s3cret me-delly
   bash "$SCRIPT" connect
@@ -157,6 +165,20 @@ state_field() {
   [[ $output == *"1Password"* ]]
 }
 
+@test "password says why it asks for sudo before looking for one" {
+  answers "Create a new one"
+  run bash "$SCRIPT" password
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "The password lives in $BACKUP_MACHINE_ETC, readable by root only. sudo asks for your password." ]
+}
+
+@test "password tells where a new one is and how to get it out" {
+  answers "Create a new one"
+  run bash "$SCRIPT" password
+  [ "$status" -eq 0 ]
+  [[ $output == *"Created in $BACKUP_MACHINE_ETC/password. Copy it from there with Copy next to Encryption password in the panel."* ]]
+}
+
 @test "password takes the one kept in 1Password on a new laptop" {
   answers "Enter the one I keep in 1Password" "kept-secret"
   run bash "$SCRIPT" password
@@ -178,6 +200,19 @@ state_field() {
   grep -qx "sudo cat $BACKUP_MACHINE_ETC/password" "$FAKE_ARGS"
   grep -qx 'wl-copy --sensitive' "$FAKE_ARGS"
   [ "$(cat "$FAKE_CLIPBOARD")" = s3cret ]
+}
+
+@test "browse opens the snapshots in the desktop's file manager, whichever it is" {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\n' >"$BATS_TEST_TMPDIR/bin/sleep"
+  chmod +x "$BATS_TEST_TMPDIR/bin/sleep"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run bash "$SCRIPT" browse
+  [ "$status" -eq 0 ]
+  for _ in $(seq 20); do
+    grep -q uwsm-app "$FAKE_ARGS" && break
+    /usr/bin/sleep 0.1
+  done
+  grep -qx "uwsm-app -- xdg-open $BACKUP_MACHINE_BROWSE/snapshots" "$FAKE_ARGS"
 }
 
 @test "init creates a missing repository with the service's settings and remembers it" {

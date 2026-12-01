@@ -14,6 +14,7 @@ CONFIG="$ETC/backup.env"
 SERVICE=backup-machine.service
 TIMER=backup-machine-daily.timer
 RUN=${BACKUP_MACHINE_RUN:-/usr/local/lib/backup-machine/run}
+BROWSE=${BACKUP_MACHINE_BROWSE:-/run/backup-machine-browse}
 
 usage() {
   echo "usage: ctl.sh state | connect | password | copy-password | init | edit config|excludes | timer on|off | backup | stop | schedule | log | snapshots | browse | shell" >&2
@@ -127,6 +128,8 @@ connect() {
     exit 1
   }
 
+  echo "The NAS let us in."
+  echo "Saving the login in $ETC, readable by root only. sudo asks for your password."
   printf 'RCLONE_SMB_USER=%s\nRCLONE_SMB_PASS=%s\n' "$user" "$obscured" | put 600 "$ETC/nas.env"
   if [[ -f $CONFIG ]]; then
     sed -e "s|^RCLONE_SMB_HOST=.*|RCLONE_SMB_HOST=$host|" \
@@ -141,21 +144,26 @@ connect() {
 # Never replaced: a new password would lock you out of every existing backup.
 password() {
   local choice secret
+  echo "The password lives in $ETC, readable by root only. sudo asks for your password."
   if sudo test -s "$ETC/password"; then
     echo "There is a password already; replacing it would lock you out of the backups made with it."
     return
   fi
   choice=$(gum choose --header "Encryption password" "Create a new one" "Enter the one I keep in 1Password")
   case $choice in
-  "Create a new one") head -c 32 /dev/urandom | base64 | put 600 "$ETC/password" ;;
+  "Create a new one")
+    head -c 32 /dev/urandom | base64 | put 600 "$ETC/password"
+    echo "Created in $ETC/password. Copy it from there with Copy next to Encryption password in the panel."
+    echo 'Keep it in 1Password, in your Employee vault: without it nothing can be restored.'
+    ;;
   "Enter"*)
     secret=$(gum input --width 80 --password --header "Password")
     [[ -n $secret ]] || exit 1
     printf '%s\n' "$secret" | put 600 "$ETC/password"
+    echo "Saved in $ETC/password."
     ;;
   *) exit 1 ;;
   esac
-  echo 'Done. Keep a copy in 1Password, in your Employee vault: without it nothing can be restored.'
 }
 
 # --sensitive keeps it out of Omarchy's clipboard history.
@@ -196,10 +204,10 @@ quiet() {
 }
 
 browse() {
-  local dir=/run/backup-machine-browse
+  local dir=$BROWSE
   echo "Backups are at $dir/snapshots while this runs. Copy out what you need, then press Ctrl+C."
   echo
-  (sleep 8 && uwsm-app -- nautilus "$dir/snapshots" >/dev/null 2>&1) &
+  (sleep 8 && uwsm-app -- xdg-open "$dir/snapshots" >/dev/null 2>&1) &
   sudo mkdir -p "$dir"
   as_service restic mount --allow-other "$dir"
 }
